@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "id": "hamza.totp",
+  "id": "hamzahasann.totp",
   "name": "2FA Codes",
   "version": "1.0.1",
-  "author": "Hamza",
+  "author": "hamzahasann",
   "description": "Search pass-otp entries and copy one-time codes",
   "kinds": [
     "overlay"
