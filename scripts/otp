@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+store_dir="${PASSWORD_STORE_DIR:-$HOME/.password-store}"
+
+list_entries() {
+  otp_dir="$store_dir/2fa"
+
+  if [[ ! -d $otp_dir ]]; then
+    printf '[]\n'
+    return
+  fi
+
+  find "$otp_dir" -type f -name '*.gpg' -print0 \
+    | sort -z \
+    | while IFS= read -r -d '' file; do
+        entry=${file#"$store_dir/"}
+        entry=${entry%.gpg}
+        name=${entry#2fa/}
+        jq -nc --arg name "$name" --arg path "$entry" '{name: $name, path: $path}'
+      done \
+    | jq -s '.'
+}
+
+copy_code() {
+  entry=${1:-}
+
+  if [[ -z $entry || $entry == /* || $entry == *..* || $entry != 2fa/* ]]; then
+    notify-send --app-name="2FA Codes" "Invalid 2FA entry" >/dev/null 2>&1 || true
+    return 2
+  fi
+
+  if [[ ! -f $store_dir/$entry.gpg ]]; then
+    notify-send --app-name="2FA Codes" "2FA entry not found" "$entry" >/dev/null 2>&1 || true
+    return 1
+  fi
+
+  if pass otp --clip "$entry" >/dev/null; then
+    notify-send --app-name="2FA Codes" "2FA code copied" "${entry#2fa/} · clipboard clears automatically" >/dev/null 2>&1 || true
+  else
+    notify-send --app-name="2FA Codes" "Could not copy 2FA code" "Unlock was cancelled or the entry is invalid." >/dev/null 2>&1 || true
+    return 1
+  fi
+}
+
+case ${1:-list} in
+  list)
+    list_entries
+    ;;
+  copy)
+    shift
+    copy_code "$@"
+    ;;
+  *)
+    printf 'Usage: otp [list|copy <entry>]\n' >&2
+    exit 2
+    ;;
+esac
+

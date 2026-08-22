@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+
+"""Import Google Authenticator migration URLs into pass-otp without dependencies."""
+
+import argparse
+import base64
+import os
+from pathlib import Path
+import re
+import subprocess
+import urllib.parse
+
+
+def read_varint(data, position):
+    value = 0
+    shift = 0
+    while True:
+        if position >= len(data):
+            raise ValueError("truncated protobuf varint")
+        byte = data[position]
+        position += 1
+        value |= (byte & 0x7F) << shift
+        if not byte & 0x80:
+            return value, position
+        shift += 7
+        if shift > 70:
+            raise ValueError("invalid protobuf varint")
+
+
+def protobuf_fields(data):
+    position = 0
+    while position < len(data):
+        tag, position = read_varint(data, position)
+        number, wire = tag >> 3, tag & 7
+        if wire == 0:
+            value, position = read_varint(data, position)
+        elif wire == 2:
+            size, position = read_varint(data, position)
+            value = data[position : position + size]
+            if len(value) != size:
+                raise ValueError("truncated protobuf field")
+            position += size
+        elif wire == 1:
+            value, position = data[position : position + 8], position + 8
+        elif wire == 5:
+            value, position = data[position : position + 4], position + 4
+        else:
+            raise ValueError(f"unsupported protobuf wire type {wire}")
+        yield number, wire, value
+
+
+def migration_records(text):
+    parsed = urllib.parse.urlparse(text.strip())
+    if parsed.scheme != "otpauth-migration":
+        raise ValueError("input is not an otpauth-migration URL")
+    encoded = urllib.parse.parse_qs(parsed.query).get("data", [None])[0]
+    if not encoded:
+        raise ValueError("migration URL has no data payload")
+    encoded += "=" * (-len(encoded) % 4)
+    payload = base64.urlsafe_b64decode(encoded)
+    return [value for number, wire, value in protobuf_fields(payload) if number == 1 and wire == 2]
+
+
+def otp_record(data):
+    values = {number: value for number, _, value in protobuf_fields(data)}
+    secret = values.get(1, b"")
+    name = values.get(2, b"").decode("utf-8", "replace").strip()
+    issuer = values.get(3, b"").decode("utf-8", "replace").strip()
+    algorithm = {0: "SHA1", 1: "SHA1", 2: "SHA256", 3: "SHA512", 4: "MD5"}.get(values.get(4, 0), "SHA1")
+    digits = {0: 6, 1: 6, 2: 8}.get(values.get(5, 0), 6)
+    kind = {1: "hotp", 2: "totp"}.get(values.get(6, 2), "totp")
+    counter = values.get(7, 0)
+    if not secret or not name:
+        raise ValueError("OTP record is missing its secret or name")
+    return secret, name, issuer, algorithm, digits, kind, counter
+
+
+def safe_name(value):
+    value = re.sub(r"[\\/\x00-\x1f\x7f]", "-", value).strip(" .")
+    return value or "Unnamed OTP"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="+", type=Path, help="text files containing otpauth-migration URLs")
+    args = parser.parse_args()
+
+    store = Path(os.environ.get("PASSWORD_STORE_DIR", str(Path.home() / ".password-store")))
+    records = []
+    seen = set()
+    for source in args.files:
+        for blob in migration_records(source.read_text()):
+            record = otp_record(blob)
+            identity = (record[0], record[1], record[2], record[5])
+            if identity not in seen:
+                seen.add(identity)
+                records.append(record)
+
+    for secret, name, issuer, algorithm, digits, kind, counter in records:
+        display = name if not issuer or issuer.lower() in name.lower() else f"{issuer} - {name}"
+        base_entry = "2fa/" + safe_name(display)
+        entry = base_entry
+        suffix = 2
+        while (store / f"{entry}.gpg").exists():
+            entry = f"{base_entry} ({suffix})"
+            suffix += 1
+
+        label = f"{issuer}:{name}" if issuer else name
+        parameters = {
+            "secret": base64.b32encode(secret).decode("ascii").rstrip("="),
+            "issuer": issuer,
+            "algorithm": algorithm,
+            "digits": str(digits),
+            "counter" if kind == "hotp" else "period": str(counter if kind == "hotp" else 30),
+        }
+        query = urllib.parse.urlencode({key: value for key, value in parameters.items() if value != ""})
+        uri = f"otpauth://{kind}/{urllib.parse.quote(label, safe='')}?{query}"
+
+        result = subprocess.run(
+            ["pass", "otp", "insert", "--force", entry],
+            input=uri + "\n",
+            text=True,
+            stdout=subprocess.DEVNULL,
+        )
+        if result.returncode != 0:
+            raise SystemExit(f"Could not import {entry}")
+        print(f"Imported {entry}")
+
+    print(f"Imported {len(records)} OTP account(s).")
+
+
+if __name__ == "__main__":
+    main()
+
