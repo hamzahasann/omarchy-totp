@@ -28,7 +28,7 @@ omarchy plugin add https://github.com/hamzahasann/omarchy-totp.git --enable
 omarchy menu refresh
 ```
 
-Press `Super + Space`, select **2FA Codes**, type to search, and press Enter to copy the selected code.
+Press `Super + Space`, open **Trigger**, select **2FA Codes**, type to search, and press Enter to copy the selected code.
 
 ## Add an account
 
@@ -69,4 +69,3 @@ omarchy-shell shell toggle hamza.totp
 ## License
 
 MIT
-

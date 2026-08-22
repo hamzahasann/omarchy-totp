@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "hamza.totp",
   "name": "2FA Codes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Hamza",
   "description": "Search pass-otp entries and copy one-time codes",
   "kinds": [
@@ -13,4 +13,3 @@
     "overlay": "TotpPicker.qml"
   }
 }
-

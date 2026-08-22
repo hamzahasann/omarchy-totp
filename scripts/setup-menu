@@ -8,7 +8,7 @@ import re
 path = Path.home() / ".config" / "omarchy" / "extensions" / "omarchy-menu.jsonc"
 path.parent.mkdir(parents=True, exist_ok=True)
 
-entry = '''  "two-factor": {
+entry = '''  "trigger.two-factor": {
     "icon": "󰌆",
     "label": "2FA Codes",
     "description": "Search pass-otp and copy a one-time code",
@@ -19,11 +19,23 @@ entry = '''  "two-factor": {
 
 if not path.exists():
     path.write_text("{\n" + entry + "\n}\n")
-elif '"two-factor"' in path.read_text():
+elif '"trigger.two-factor"' in path.read_text():
     print("The 2FA Codes menu entry is already installed.")
     raise SystemExit(0)
 else:
     text = path.read_text()
+    if re.search(r'^\\s*"two-factor"\\s*:', text, flags=re.M):
+        text = re.sub(
+            r'^(\\s*)"two-factor"(\\s*:)',
+            r'\\1"trigger.two-factor"\\2',
+            text,
+            count=1,
+            flags=re.M,
+        )
+        path.write_text(text)
+        print(f"Moved the 2FA Codes entry into Trigger in {path}")
+        raise SystemExit(0)
+
     closing = text.rfind("}")
     if closing < 0:
         raise SystemExit(f"Could not find the root object in {path}")
@@ -34,4 +46,3 @@ else:
     path.write_text(text[:closing].rstrip() + separator + entry + "\n" + text[closing:])
 
 print(f"Installed the 2FA Codes menu entry in {path}")
-
