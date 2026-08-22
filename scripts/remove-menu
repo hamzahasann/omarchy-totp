@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+
+"""Remove the plugin launcher from the user's Omarchy menu extension."""
+
+from pathlib import Path
+import re
+
+path = Path.home() / ".config" / "omarchy" / "extensions" / "omarchy-menu.jsonc"
+
+if not path.exists():
+    print("The Omarchy menu extension does not exist; nothing to remove.")
+    raise SystemExit(0)
+
+text = path.read_text()
+pattern = re.compile(
+    r'^\s*"trigger\.two-factor"\s*:\s*\{.*?^\s*\}(?:\s*,)?\s*',
+    flags=re.M | re.S,
+)
+updated, count = pattern.subn("", text, count=1)
+
+if count == 0:
+    print("The 2FA Codes menu entry is not installed.")
+    raise SystemExit(0)
+
+path.write_text(updated)
+print(f"Removed the 2FA Codes menu entry from {path}")
+

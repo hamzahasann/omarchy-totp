@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "hamzahasann.totp",
   "name": "2FA Codes",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "author": "hamzahasann",
   "description": "Search pass-otp entries and copy one-time codes",
   "kinds": [

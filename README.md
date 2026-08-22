@@ -24,7 +24,7 @@ Install and enable the plugin:
 
 ```bash
 omarchy plugin add https://github.com/hamzahasann/omarchy-totp.git --enable
-~/.config/omarchy/plugins/hamza.totp/scripts/setup-menu
+~/.config/omarchy/plugins/hamzahasann.totp/scripts/setup-menu
 omarchy menu refresh
 ```
 
@@ -37,6 +37,18 @@ Paste an `otpauth://` URL supplied by the service:
 ```bash
 pass otp insert "2fa/GitHub"
 ```
+
+## Remove
+
+Remove the menu entry before uninstalling the plugin:
+
+```bash
+~/.config/omarchy/plugins/hamzahasann.totp/scripts/remove-menu
+omarchy menu refresh
+omarchy plugin remove hamzahasann.totp
+```
+
+Your encrypted `pass` entries are deliberately retained in `~/.password-store/2fa`. Remove them separately with `pass rm` only when you no longer need those accounts.
 
 ## License
 

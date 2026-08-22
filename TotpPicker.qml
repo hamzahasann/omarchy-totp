@@ -52,7 +52,7 @@ Item {
   function dismiss() {
     root.opened = false
     if (root.shell && typeof root.shell.hide === "function")
-      root.shell.hide((root.manifest && root.manifest.id) || "hamza.totp")
+      root.shell.hide((root.manifest && root.manifest.id) || "hamzahasann.totp")
   }
 
   function toggle() {

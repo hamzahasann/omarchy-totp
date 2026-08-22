@@ -14,7 +14,7 @@ entry = '''  "trigger.two-factor": {
     "description": "Search pass-otp and copy a one-time code",
     "aliases": ["2fa", "otp", "totp", "authenticator"],
     "when": "command -v pass >/dev/null && command -v oathtool >/dev/null",
-    "action": "omarchy-shell shell toggle hamza.totp"
+    "action": "omarchy-shell shell toggle hamzahasann.totp"
   }'''
 
 if not path.exists():
